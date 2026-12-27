@@ -55,6 +55,29 @@ function normalizeDifficulty(raw: string | undefined): Difficulty {
   return 'Medium';
 }
 
+function normalizeSafeLeetCodeUrl(rawUrl: string, title: string): string {
+  let candidate = rawUrl.trim();
+  if (!candidate && title) {
+    const slug = title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    candidate = `https://leetcode.com/problems/${slug}/`;
+  }
+  if (!candidate) return '';
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+    const hostname = parsed.hostname.toLowerCase();
+    if (hostname !== 'leetcode.com' && !hostname.endsWith('.leetcode.com')) return '';
+    parsed.protocol = 'https:';
+    if (!parsed.pathname.endsWith('/')) parsed.pathname += '/';
+    return parsed.toString();
+  } catch {
+    return '';
+  }
+}
+
 export function parseProblemsCsv(csvText: string): Problem[] {
   const rows = parseCsv(csvText);
   if (rows.length < 2) return [];
@@ -84,17 +107,8 @@ export function parseProblemsCsv(csvText: string): Problem[] {
     const idNum = Number.parseInt(rawId, 10);
     const id = Number.isFinite(idNum) && idNum > 0 ? idNum : 0;
 
-    let url = rawUrl;
-    if (!url && title) {
-      const slug = title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '');
-      url = `https://leetcode.com/problems/${slug}/`;
-    }
-    if (url && !url.endsWith('/') && url.includes('leetcode.com/problems/')) {
-      url = `${url}/`;
-    }
+    const url = normalizeSafeLeetCodeUrl(rawUrl, title);
+    if (!url) continue;
 
     const dedupeKey = id > 0 ? `id:${id}` : `url:${url.toLowerCase()}`;
     if (seen.has(dedupeKey)) continue;

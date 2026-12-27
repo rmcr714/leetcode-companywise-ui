@@ -1,6 +1,21 @@
 import type { CustomTodoItem, ProblemStatus, TodoProblemItem, UserProgress } from '../types';
 
 const STORAGE_KEY = 'cw:progress:v1';
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function isSafeKey(key: string): boolean {
+  return Boolean(key) && !FORBIDDEN_KEYS.has(key);
+}
+
+function isSafeHttpUrl(raw: unknown): raw is string {
+  if (typeof raw !== 'string') return false;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
 
 const DEFAULT_PROGRESS: UserProgress = {
   statuses: {},
@@ -14,7 +29,7 @@ function sanitizeTodoProblems(raw: unknown): Record<string, TodoProblemItem> {
   if (!raw || typeof raw !== 'object') return {};
   const result: Record<string, TodoProblemItem> = {};
   for (const [k, v] of Object.entries(raw as Record<string, Partial<TodoProblemItem>>)) {
-    if (!v || typeof v !== 'object' || !v.title || !v.url) continue;
+    if (!isSafeKey(k) || !v || typeof v !== 'object' || !v.title || !isSafeHttpUrl(v.url)) continue;
     const diff = v.difficulty === 'Easy' || v.difficulty === 'Hard' ? v.difficulty : 'Medium';
     result[k] = {
       key: typeof v.key === 'string' ? v.key : k,
@@ -101,17 +116,17 @@ export function parseImportedProgress(text: string): UserProgress {
 
   if (source.statuses && typeof source.statuses === 'object') {
     for (const [k, v] of Object.entries(source.statuses)) {
-      if (v === 'solved' || v === 'attempted') statuses[k] = v;
+      if (isSafeKey(k) && (v === 'solved' || v === 'attempted')) statuses[k] = v;
     }
   }
   if (source.starred && typeof source.starred === 'object') {
     for (const [k, v] of Object.entries(source.starred)) {
-      if (v === true) starred[k] = true;
+      if (isSafeKey(k) && v === true) starred[k] = true;
     }
   }
   if (source.notes && typeof source.notes === 'object') {
     for (const [k, v] of Object.entries(source.notes)) {
-      if (typeof v === 'string' && v.trim()) notes[k] = v;
+      if (isSafeKey(k) && typeof v === 'string' && v.trim()) notes[k] = v;
     }
   }
 
