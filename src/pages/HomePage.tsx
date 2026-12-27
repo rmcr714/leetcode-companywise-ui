@@ -19,6 +19,7 @@ import {
 } from '../lib/format';
 import { CompanyBadge } from '../components/CompanyBadge';
 import { ProgressRing } from '../components/ProgressRing';
+import { SelectDropdown } from '../components/SelectDropdown';
 
 type FilterTab = 'all' | 'top' | 'recent' | 'updated';
 type SortOption = 'count' | 'updated' | 'recent' | 'name';
@@ -261,20 +262,19 @@ export function HomePage() {
             )}
           </div>
 
-          <div className="relative flex items-center">
-            <SlidersHorizontal className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-lc-muted" />
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="h-10 rounded-xl border border-lc-border bg-lc-surface pl-8 pr-7 text-xs font-medium text-lc-text focus:border-amber-500/50 focus:outline-none"
-              aria-label="Sort companies"
-            >
-              <option value="count">Most Questions</option>
-              <option value="recent">Most 30d Activity</option>
-              <option value="updated">Recently Updated</option>
-              <option value="name">Name (A–Z)</option>
-            </select>
-          </div>
+          <SelectDropdown
+            value={sortBy}
+            onChange={setSortBy}
+            size="md"
+            icon={<SlidersHorizontal className="h-3.5 w-3.5" />}
+            ariaLabel="Sort companies"
+            options={[
+              { value: 'count', label: 'Most Questions' },
+              { value: 'recent', label: 'Most 30d Activity' },
+              { value: 'updated', label: 'Recently Updated' },
+              { value: 'name', label: 'Name (A–Z)' },
+            ]}
+          />
         </div>
       </section>
 

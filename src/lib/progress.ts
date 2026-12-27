@@ -1,4 +1,4 @@
-import type { ProblemStatus, UserProgress } from '../types';
+import type { CustomTodoItem, ProblemStatus, TodoProblemItem, UserProgress } from '../types';
 
 const STORAGE_KEY = 'cw:progress:v1';
 
@@ -6,7 +6,48 @@ const DEFAULT_PROGRESS: UserProgress = {
   statuses: {},
   starred: {},
   notes: {},
+  todoProblems: {},
+  customTodos: [],
 };
+
+function sanitizeTodoProblems(raw: unknown): Record<string, TodoProblemItem> {
+  if (!raw || typeof raw !== 'object') return {};
+  const result: Record<string, TodoProblemItem> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, Partial<TodoProblemItem>>)) {
+    if (!v || typeof v !== 'object' || !v.title || !v.url) continue;
+    const diff = v.difficulty === 'Easy' || v.difficulty === 'Hard' ? v.difficulty : 'Medium';
+    result[k] = {
+      key: typeof v.key === 'string' ? v.key : k,
+      id: typeof v.id === 'number' && Number.isFinite(v.id) ? v.id : 0,
+      title: String(v.title),
+      url: String(v.url),
+      difficulty: diff,
+      acceptance: typeof v.acceptance === 'number' && Number.isFinite(v.acceptance) ? v.acceptance : 0,
+      companySlug: typeof v.companySlug === 'string' ? v.companySlug : undefined,
+      companyName: typeof v.companyName === 'string' ? v.companyName : undefined,
+      frequency: typeof v.frequency === 'number' && Number.isFinite(v.frequency) ? v.frequency : undefined,
+      addedAt: typeof v.addedAt === 'string' ? v.addedAt : new Date().toISOString(),
+    };
+  }
+  return result;
+}
+
+function sanitizeCustomTodos(raw: unknown): CustomTodoItem[] {
+  if (!Array.isArray(raw)) return [];
+  const items: CustomTodoItem[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const e = entry as Partial<CustomTodoItem>;
+    if (typeof e.id !== 'string' || typeof e.text !== 'string' || !e.text.trim()) continue;
+    items.push({
+      id: e.id,
+      text: e.text.trim(),
+      done: Boolean(e.done),
+      createdAt: typeof e.createdAt === 'string' ? e.createdAt : new Date().toISOString(),
+    });
+  }
+  return items;
+}
 
 export function loadProgress(): UserProgress {
   try {
@@ -17,6 +58,8 @@ export function loadProgress(): UserProgress {
       statuses: parsed.statuses && typeof parsed.statuses === 'object' ? parsed.statuses : {},
       starred: parsed.starred && typeof parsed.starred === 'object' ? parsed.starred : {},
       notes: parsed.notes && typeof parsed.notes === 'object' ? parsed.notes : {},
+      todoProblems: sanitizeTodoProblems(parsed.todoProblems),
+      customTodos: sanitizeCustomTodos(parsed.customTodos),
     };
   } catch {
     return { ...DEFAULT_PROGRESS };
@@ -33,7 +76,7 @@ export function saveProgress(progress: UserProgress): void {
 
 export function exportProgressFile(progress: UserProgress): void {
   const payload = {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     app: 'CompanyWise LeetCode Tracker',
     progress,
@@ -72,5 +115,11 @@ export function parseImportedProgress(text: string): UserProgress {
     }
   }
 
-  return { statuses, starred, notes };
+  return {
+    statuses,
+    starred,
+    notes,
+    todoProblems: sanitizeTodoProblems(source.todoProblems),
+    customTodos: sanitizeCustomTodos(source.customTodos),
+  };
 }

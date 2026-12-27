@@ -7,6 +7,7 @@ import {
   Clock,
   ExternalLink,
   Flame,
+  ListTodo,
   Search,
   Star,
   X,
@@ -17,12 +18,13 @@ import { getProblemKey } from '../types';
 import { loadGlobalProblems } from '../lib/upstream';
 import { DifficultyBadge } from '../components/DifficultyBadge';
 import { FrequencyBar } from '../components/FrequencyBar';
+import { SelectDropdown } from '../components/SelectDropdown';
 
 const DIFF_LABELS: Difficulty[] = ['Easy', 'Medium', 'Hard'];
 const PAGE_SIZE = 50;
 
 export function ProblemsPage() {
-  const { companies, progress, cycleProblemStatus, toggleStar } = useApp();
+  const { companies, progress, cycleProblemStatus, toggleStar, toggleTodoProblem } = useApp();
   const [problems, setProblems] = useState<CompactGlobalProblem[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
@@ -166,30 +168,33 @@ export function ProblemsPage() {
               Asked in 30d
             </button>
 
-            <select
+            <SelectDropdown
               value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value as typeof statusFilter);
+              onChange={(val) => {
+                setStatusFilter(val);
                 setPage(1);
               }}
-              className="h-8 rounded-xl border border-lc-border bg-lc-bg/80 px-2.5 text-[11px] font-medium text-lc-text focus:outline-none"
-            >
-              <option value="all">Status: All</option>
-              <option value="unsolved">Unsolved</option>
-              <option value="solved">Solved</option>
-              <option value="starred">Starred</option>
-            </select>
+              prefix="Status"
+              ariaLabel="Filter by status"
+              options={[
+                { value: 'all', label: 'All' },
+                { value: 'unsolved', label: 'Unsolved' },
+                { value: 'solved', label: 'Solved' },
+                { value: 'starred', label: 'Starred' },
+              ]}
+            />
 
-            <select
+            <SelectDropdown
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
-              className="h-8 rounded-xl border border-lc-border bg-lc-bg/80 px-2.5 text-[11px] font-medium text-lc-text focus:outline-none"
-            >
-              <option value="companies">Most Companies</option>
-              <option value="frequency">Peak Frequency</option>
-              <option value="acceptance">Acceptance</option>
-              <option value="id">Problem #</option>
-            </select>
+              onChange={(val) => setSortBy(val)}
+              ariaLabel="Sort problems"
+              options={[
+                { value: 'companies', label: 'Most Companies' },
+                { value: 'frequency', label: 'Peak Frequency' },
+                { value: 'acceptance', label: 'Acceptance' },
+                { value: 'id', label: 'Problem #' },
+              ]}
+            />
           </div>
         </div>
       </div>
@@ -221,6 +226,7 @@ export function ProblemsPage() {
                   const key = getProblemKey({ id: p.id, url: p.u });
                   const status = progress.statuses[key];
                   const isStarred = Boolean(progress.starred[key]);
+                  const inTodo = Boolean(progress.todoProblems[key]);
                   const isOpen = expandedKey === key;
 
                   return (
@@ -258,6 +264,31 @@ export function ProblemsPage() {
                               <span>{p.t}</span>
                               <ExternalLink className="h-3 w-3 shrink-0 text-lc-muted" />
                             </a>
+                            <button
+                              onClick={() =>
+                                toggleTodoProblem({
+                                  key,
+                                  id: p.id,
+                                  title: p.t,
+                                  url: p.u,
+                                  difficulty: DIFF_LABELS[p.d],
+                                  acceptance: p.a,
+                                  companySlug: p.c[0]?.[0],
+                                  companyName: p.c[0]
+                                    ? companyNameMap.get(p.c[0][0]) || p.c[0][0]
+                                    : undefined,
+                                  frequency: p.c[0]?.[1],
+                                })
+                              }
+                              title={inTodo ? 'Remove from To-Do list' : 'Add to To-Do list'}
+                              className={`rounded p-0.5 ${
+                                inTodo
+                                  ? 'text-amber-600 dark:text-amber-400'
+                                  : 'text-lc-muted/40 hover:text-lc-text'
+                              }`}
+                            >
+                              <ListTodo className="h-3.5 w-3.5" />
+                            </button>
                             <button
                               onClick={() => toggleStar(key)}
                               className={`rounded p-0.5 ${

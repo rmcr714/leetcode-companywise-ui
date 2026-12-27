@@ -3,6 +3,7 @@ import type {
   CompanySummary,
   MetaInfo,
   ProblemStatus,
+  TodoProblemItem,
   UpstreamCheckState,
   UserProgress,
 } from '../types';
@@ -33,6 +34,7 @@ interface AppContextValue {
   progress: UserProgress;
   solvedCount: number;
   starredCount: number;
+  pendingTodoCount: number;
   upstreamCheck: UpstreamCheckState;
   theme: 'dark' | 'light';
   toggleTheme: () => void;
@@ -40,6 +42,12 @@ interface AppContextValue {
   cycleProblemStatus: (key: string) => void;
   toggleStar: (key: string) => void;
   setNote: (key: string, note: string) => void;
+  toggleTodoProblem: (item: Omit<TodoProblemItem, 'addedAt'>) => void;
+  removeTodoProblem: (key: string) => void;
+  addCustomTodo: (text: string) => void;
+  toggleCustomTodo: (id: string) => void;
+  removeCustomTodo: (id: string) => void;
+  clearCompletedTodos: () => void;
   exportProgress: () => void;
   importProgress: (file: File) => Promise<void>;
   resetProgress: () => void;
@@ -224,6 +232,77 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const toggleTodoProblem = useCallback(
+    (item: Omit<TodoProblemItem, 'addedAt'>) => {
+      setProgress((prev) => {
+        const nextTodos = { ...prev.todoProblems };
+        if (nextTodos[item.key]) {
+          delete nextTodos[item.key];
+          pushToast(`Removed "${item.title}" from To-Do list.`, 'info');
+        } else {
+          nextTodos[item.key] = { ...item, addedAt: new Date().toISOString() };
+          pushToast(`Added "${item.title}" to To-Do list.`, 'success');
+        }
+        return { ...prev, todoProblems: nextTodos };
+      });
+    },
+    [pushToast],
+  );
+
+  const removeTodoProblem = useCallback((key: string) => {
+    setProgress((prev) => {
+      const nextTodos = { ...prev.todoProblems };
+      delete nextTodos[key];
+      return { ...prev, todoProblems: nextTodos };
+    });
+  }, []);
+
+  const addCustomTodo = useCallback((text: string) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    setProgress((prev) => ({
+      ...prev,
+      customTodos: [
+        {
+          id: `task_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          text: trimmed,
+          done: false,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev.customTodos,
+      ],
+    }));
+  }, []);
+
+  const toggleCustomTodo = useCallback((id: string) => {
+    setProgress((prev) => ({
+      ...prev,
+      customTodos: prev.customTodos.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
+    }));
+  }, []);
+
+  const removeCustomTodo = useCallback((id: string) => {
+    setProgress((prev) => ({
+      ...prev,
+      customTodos: prev.customTodos.filter((t) => t.id !== id),
+    }));
+  }, []);
+
+  const clearCompletedTodos = useCallback(() => {
+    setProgress((prev) => {
+      const nextTodos = { ...prev.todoProblems };
+      for (const [k] of Object.entries(nextTodos)) {
+        if (prev.statuses[k] === 'solved') delete nextTodos[k];
+      }
+      return {
+        ...prev,
+        todoProblems: nextTodos,
+        customTodos: prev.customTodos.filter((t) => !t.done),
+      };
+    });
+    pushToast('Cleared completed To-Do items.', 'info');
+  }, [pushToast]);
+
   const exportProgress = useCallback(() => {
     exportProgressFile(progress);
     pushToast('Progress exported as JSON backup.', 'success');
@@ -245,7 +324,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const resetProgress = useCallback(() => {
-    setProgress({ statuses: {}, starred: {}, notes: {} });
+    setProgress({
+      statuses: {},
+      starred: {},
+      notes: {},
+      todoProblems: {},
+      customTodos: [],
+    });
     pushToast('Local progress cleared.', 'info');
   }, [pushToast]);
 
@@ -259,33 +344,83 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [progress.starred],
   );
 
-  const value: AppContextValue = {
-    meta,
-    companies,
-    loading,
-    error,
-    progress,
-    solvedCount,
-    starredCount,
-    upstreamCheck,
-    theme,
-    toggleTheme,
-    setProblemStatus,
-    cycleProblemStatus,
-    toggleStar,
-    setNote,
-    exportProgress,
-    importProgress,
-    resetProgress,
-    refreshUpstreamCheck,
-    scanNewCompanies,
-    pushToast,
-    toasts,
-    dismissToast,
-    commandOpen,
-    setCommandOpen,
-    registerCompanySummaryUpdate,
-  };
+  const pendingTodoCount = useMemo(() => {
+    const pendingProblems = Object.keys(progress.todoProblems).filter(
+      (k) => progress.statuses[k] !== 'solved',
+    ).length;
+    const pendingTasks = progress.customTodos.filter((t) => !t.done).length;
+    return pendingProblems + pendingTasks;
+  }, [progress.todoProblems, progress.statuses, progress.customTodos]);
+
+  const value = useMemo<AppContextValue>(
+    () => ({
+      meta,
+      companies,
+      loading,
+      error,
+      progress,
+      solvedCount,
+      starredCount,
+      pendingTodoCount,
+      upstreamCheck,
+      theme,
+      toggleTheme,
+      setProblemStatus,
+      cycleProblemStatus,
+      toggleStar,
+      setNote,
+      toggleTodoProblem,
+      removeTodoProblem,
+      addCustomTodo,
+      toggleCustomTodo,
+      removeCustomTodo,
+      clearCompletedTodos,
+      exportProgress,
+      importProgress,
+      resetProgress,
+      refreshUpstreamCheck,
+      scanNewCompanies,
+      pushToast,
+      toasts,
+      dismissToast,
+      commandOpen,
+      setCommandOpen,
+      registerCompanySummaryUpdate,
+    }),
+    [
+      meta,
+      companies,
+      loading,
+      error,
+      progress,
+      solvedCount,
+      starredCount,
+      pendingTodoCount,
+      upstreamCheck,
+      theme,
+      toggleTheme,
+      setProblemStatus,
+      cycleProblemStatus,
+      toggleStar,
+      setNote,
+      toggleTodoProblem,
+      removeTodoProblem,
+      addCustomTodo,
+      toggleCustomTodo,
+      removeCustomTodo,
+      clearCompletedTodos,
+      exportProgress,
+      importProgress,
+      resetProgress,
+      refreshUpstreamCheck,
+      scanNewCompanies,
+      pushToast,
+      toasts,
+      dismissToast,
+      commandOpen,
+      registerCompanySummaryUpdate,
+    ],
+  );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

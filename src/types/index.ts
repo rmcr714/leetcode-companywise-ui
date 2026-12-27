@@ -95,10 +95,32 @@ export interface UpstreamCheckState {
   error?: string;
 }
 
+export interface TodoProblemItem {
+  key: string;
+  id: number;
+  title: string;
+  url: string;
+  difficulty: Difficulty;
+  acceptance: number;
+  companySlug?: string;
+  companyName?: string;
+  frequency?: number;
+  addedAt: string;
+}
+
+export interface CustomTodoItem {
+  id: string;
+  text: string;
+  done: boolean;
+  createdAt: string;
+}
+
 export interface UserProgress {
   statuses: Record<string, ProblemStatus>;
   starred: Record<string, boolean>;
   notes: Record<string, string>;
+  todoProblems: Record<string, TodoProblemItem>;
+  customTodos: CustomTodoItem[];
 }
 
 export function getProblemKey(p: { id: number; url: string }): string {

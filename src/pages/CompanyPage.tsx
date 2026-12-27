@@ -9,6 +9,7 @@ import {
   Clock,
   ExternalLink,
   GitCommitHorizontal,
+  ListTodo,
   Radio,
   RefreshCw,
   Search,
@@ -38,11 +39,11 @@ import { CompanyBadge } from '../components/CompanyBadge';
 import { DifficultyBadge } from '../components/DifficultyBadge';
 import { FrequencyBar } from '../components/FrequencyBar';
 import { ProgressRing } from '../components/ProgressRing';
+import { SelectDropdown } from '../components/SelectDropdown';
 
 type SortKey = 'frequency' | 'id' | 'title' | 'difficulty' | 'acceptance';
 type SortDir = 'asc' | 'desc';
 type StatusFilter = 'all' | 'unsolved' | 'solved' | 'attempted' | 'starred';
-type FreqFilter = 'all' | 'high' | 'mid' | 'low';
 
 const DIFF_RANK: Record<Difficulty, number> = { Easy: 0, Medium: 1, Hard: 2 };
 const PAGE_SIZES = [50, 100, 0] as const; // 0 = All
@@ -55,6 +56,7 @@ export function CompanyPage() {
     progress,
     cycleProblemStatus,
     toggleStar,
+    toggleTodoProblem,
     setNote,
     pushToast,
     upstreamCheck,
@@ -76,7 +78,6 @@ export function CompanyPage() {
   const query = searchParams.get('q') || '';
   const diffFilter = (searchParams.get('diff') || 'all') as 'all' | Difficulty;
   const statusFilter = (searchParams.get('status') || 'all') as StatusFilter;
-  const freqFilter = (searchParams.get('freq') || 'all') as FreqFilter;
   const sortKey = (searchParams.get('sort') || 'frequency') as SortKey;
   const sortDir = (searchParams.get('dir') || 'desc') as SortDir;
 
@@ -217,9 +218,6 @@ export function CompanyPage() {
     const list = currentProblems.filter((p) => {
       if (q && !p.title.toLowerCase().includes(q) && !String(p.id).includes(q)) return false;
       if (diffFilter !== 'all' && p.difficulty !== diffFilter) return false;
-      if (freqFilter === 'high' && p.frequency < 70) return false;
-      if (freqFilter === 'mid' && (p.frequency < 40 || p.frequency >= 70)) return false;
-      if (freqFilter === 'low' && p.frequency >= 40) return false;
 
       const key = getProblemKey(p);
       const status = progress.statuses[key];
@@ -240,7 +238,7 @@ export function CompanyPage() {
       }
       return (a.acceptance - b.acceptance) * dir;
     });
-  }, [currentProblems, query, diffFilter, freqFilter, statusFilter, progress, sortKey, sortDir]);
+  }, [currentProblems, query, diffFilter, statusFilter, progress, sortKey, sortDir]);
 
   const totalPages = pageSize === 0 ? 1 : Math.max(1, Math.ceil(filteredProblems.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -323,8 +321,7 @@ export function CompanyPage() {
     );
   }
 
-  const hasActiveFilters =
-    Boolean(query) || diffFilter !== 'all' || statusFilter !== 'all' || freqFilter !== 'all';
+  const hasActiveFilters = Boolean(query) || diffFilter !== 'all' || statusFilter !== 'all';
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-16 pt-6 sm:px-6">
@@ -564,38 +561,23 @@ export function CompanyPage() {
             })}
           </div>
 
-          {/* Status Select */}
-          <select
+          <SelectDropdown
             value={statusFilter}
-            onChange={(e) => updateParam({ status: e.target.value })}
-            className="h-8 rounded-xl border border-lc-border bg-lc-bg/80 px-2.5 text-[11px] font-medium text-lc-text focus:border-amber-500/50 focus:outline-none"
-            aria-label="Filter by status"
-          >
-            <option value="all">Status: All</option>
-            <option value="unsolved">Unsolved</option>
-            <option value="solved">Solved</option>
-            <option value="attempted">Attempted</option>
-            <option value="starred">Starred</option>
-          </select>
-
-          {/* Frequency Select */}
-          <select
-            value={freqFilter}
-            onChange={(e) => updateParam({ freq: e.target.value })}
-            className="h-8 rounded-xl border border-lc-border bg-lc-bg/80 px-2.5 text-[11px] font-medium text-lc-text focus:border-amber-500/50 focus:outline-none"
-            aria-label="Filter by frequency"
-          >
-            <option value="all">Freq: All</option>
-            <option value="high">High (≥ 70%)</option>
-            <option value="mid">Medium (40–69%)</option>
-            <option value="low">Low (&lt; 40%)</option>
-          </select>
+            onChange={(val) => updateParam({ status: val })}
+            prefix="Status"
+            ariaLabel="Filter by status"
+            options={[
+              { value: 'all', label: 'All' },
+              { value: 'unsolved', label: 'Unsolved' },
+              { value: 'solved', label: 'Solved' },
+              { value: 'attempted', label: 'Attempted' },
+              { value: 'starred', label: 'Starred' },
+            ]}
+          />
 
           {hasActiveFilters && (
             <button
-              onClick={() =>
-                updateParam({ q: null, diff: null, status: null, freq: null })
-              }
+              onClick={() => updateParam({ q: null, diff: null, status: null })}
               className="rounded-lg px-2 py-1 text-[11px] font-medium text-amber-400 hover:bg-amber-500/10"
             >
               Reset
@@ -681,7 +663,7 @@ export function CompanyPage() {
                     Frequency {renderSortIcon('frequency')}
                   </button>
                 </th>
-                <th className="w-20 px-3 py-3 text-center">Save</th>
+                <th className="w-28 px-3 py-3 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-lc-border/70">
@@ -696,6 +678,7 @@ export function CompanyPage() {
                   const key = getProblemKey(p);
                   const status = progress.statuses[key];
                   const isStarred = Boolean(progress.starred[key]);
+                  const inTodo = Boolean(progress.todoProblems[key]);
                   const note = progress.notes[key] || '';
                   const noteOpen = expandedNoteKey === key;
 
@@ -766,9 +749,32 @@ export function CompanyPage() {
                           <FrequencyBar value={p.frequency} />
                         </td>
 
-                        {/* Star + Note */}
+                        {/* To-Do + Star + Note */}
                         <td className="px-3 py-3">
-                          <div className="flex items-center justify-center gap-1">
+                          <div className="flex items-center justify-center gap-0.5">
+                            <button
+                              onClick={() =>
+                                toggleTodoProblem({
+                                  key,
+                                  id: p.id,
+                                  title: p.title,
+                                  url: p.url,
+                                  difficulty: p.difficulty,
+                                  acceptance: p.acceptance,
+                                  companySlug: slug,
+                                  companyName: companyData.name,
+                                  frequency: p.frequency,
+                                })
+                              }
+                              title={inTodo ? 'Remove from To-Do list' : 'Add to To-Do list'}
+                              className={`rounded-lg p-1.5 transition-colors ${
+                                inTodo
+                                  ? 'text-amber-600 hover:bg-amber-500/10 dark:text-amber-400'
+                                  : 'text-lc-muted hover:bg-lc-elevated hover:text-lc-text'
+                              }`}
+                            >
+                              <ListTodo className="h-3.5 w-3.5" />
+                            </button>
                             <button
                               onClick={() => toggleStar(key)}
                               title={isStarred ? 'Remove bookmark' : 'Bookmark problem'}
@@ -836,6 +842,7 @@ export function CompanyPage() {
             const key = getProblemKey(p);
             const status = progress.statuses[key];
             const isStarred = Boolean(progress.starred[key]);
+            const inTodo = Boolean(progress.todoProblems[key]);
             return (
               <div
                 key={key}
@@ -881,12 +888,36 @@ export function CompanyPage() {
                       <FrequencyBar value={p.frequency} />
                     </div>
                   </div>
-                  <button
-                    onClick={() => toggleStar(key)}
-                    className={`rounded-lg p-1.5 ${isStarred ? 'text-amber-400' : 'text-lc-muted'}`}
-                  >
-                    <Star className={`h-4 w-4 ${isStarred ? 'fill-current' : ''}`} />
-                  </button>
+                  <div className="flex shrink-0 flex-col gap-1">
+                    <button
+                      onClick={() =>
+                        toggleTodoProblem({
+                          key,
+                          id: p.id,
+                          title: p.title,
+                          url: p.url,
+                          difficulty: p.difficulty,
+                          acceptance: p.acceptance,
+                          companySlug: slug,
+                          companyName: companyData.name,
+                          frequency: p.frequency,
+                        })
+                      }
+                      aria-label={inTodo ? 'Remove from To-Do' : 'Add to To-Do'}
+                      className={`rounded-lg p-1.5 ${
+                        inTodo ? 'text-amber-600 dark:text-amber-400' : 'text-lc-muted'
+                      }`}
+                    >
+                      <ListTodo className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => toggleStar(key)}
+                      aria-label={isStarred ? 'Remove bookmark' : 'Bookmark problem'}
+                      className={`rounded-lg p-1.5 ${isStarred ? 'text-amber-400' : 'text-lc-muted'}`}
+                    >
+                      <Star className={`h-4 w-4 ${isStarred ? 'fill-current' : ''}`} />
+                    </button>
+                  </div>
                 </div>
               </div>
             );

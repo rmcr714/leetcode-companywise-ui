@@ -1,17 +1,22 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Building2, Code2, Moon, Search, Sun } from 'lucide-react';
+import { Building2, Code2, ListTodo, Moon, Search, Sun } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { formatRelativeTime } from '../lib/format';
-import { SyncPopover } from './SyncPopover';
+
+const SyncPopover = lazy(() =>
+  import('./SyncPopover').then((m) => ({ default: m.SyncPopover })),
+);
 
 export function Header() {
-  const { meta, upstreamCheck, theme, toggleTheme, setCommandOpen, solvedCount } = useApp();
+  const { meta, upstreamCheck, theme, toggleTheme, setCommandOpen, solvedCount, pendingTodoCount } =
+    useApp();
   const [syncOpen, setSyncOpen] = useState(false);
   const location = useLocation();
 
   const isCompanies = location.pathname === '/' || location.pathname.startsWith('/company/');
   const isProblems = location.pathname === '/problems';
+  const isTodo = location.pathname === '/todo';
 
   const latestDate = upstreamCheck.latestCommitDate || meta?.upstreamCommitDate;
   const dotColor =
@@ -75,6 +80,22 @@ export function Header() {
               >
                 <Code2 className="h-3.5 w-3.5" />
                 All Problems
+              </Link>
+              <Link
+                to="/todo"
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
+                  isTodo
+                    ? 'bg-lc-elevated text-lc-text shadow-sm'
+                    : 'text-lc-secondary hover:text-lc-text'
+                }`}
+              >
+                <ListTodo className="h-3.5 w-3.5" />
+                To-Do
+                {pendingTodoCount > 0 && (
+                  <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums text-amber-700 dark:text-amber-400">
+                    {pendingTodoCount}
+                  </span>
+                )}
               </Link>
             </nav>
           </div>
@@ -149,10 +170,28 @@ export function Header() {
             <Code2 className="h-3.5 w-3.5" />
             All Problems
           </Link>
+          <Link
+            to="/todo"
+            className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium ${
+              isTodo ? 'bg-lc-elevated text-lc-text' : 'text-lc-secondary'
+            }`}
+          >
+            <ListTodo className="h-3.5 w-3.5" />
+            To-Do
+            {pendingTodoCount > 0 && (
+              <span className="rounded-full bg-amber-500/20 px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none tabular-nums text-amber-700 dark:text-amber-400">
+                {pendingTodoCount}
+              </span>
+            )}
+          </Link>
         </div>
       </header>
 
-      {syncOpen && <SyncPopover onClose={() => setSyncOpen(false)} />}
+      {syncOpen && (
+        <Suspense fallback={null}>
+          <SyncPopover onClose={() => setSyncOpen(false)} />
+        </Suspense>
+      )}
     </>
   );
 }

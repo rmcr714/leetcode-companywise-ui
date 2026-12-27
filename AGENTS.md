@@ -35,8 +35,11 @@ All problem links point directly to `leetcode.com` — **never** scrape or host 
 - `src/components/SyncPopover.tsx` — Upstream commit info, `Check GitHub now`, `Scan new companies`, progress export/import/reset.
 - `src/components/CommandPalette.tsx` — Global `Ctrl+K` / `⌘K` search across companies & all problems.
 - `src/pages/HomePage.tsx` — Company directory with hero stats, progress ring, filter tabs, sort, stacked Easy/Medium/Hard cards.
-- `src/pages/CompanyPage.tsx` — Company question table (desktop) + card list (mobile), timeframe tabs, URL-synced filters, `/` search shortcut, sorting, pagination (`50`/`100`/`All`), inline notes, star bookmarks, solved/attempted cycling, random unsolved picker, live CSV refresh.
-- `src/pages/ProblemsPage.tsx` — Cross-company explorer across all unique problems with expandable company frequency chips.
+- `src/pages/CompanyPage.tsx` — Company question table (desktop) + card list (mobile), timeframe tabs, URL-synced filters, `/` search shortcut, sorting, pagination (`50`/`100`/`All`), To-Do toggle, inline notes, star bookmarks, solved/attempted cycling, random unsolved picker, live CSV refresh.
+- `src/pages/ProblemsPage.tsx` — Cross-company explorer across all unique problems with To-Do toggle and expandable company frequency chips.
+- `src/pages/TodoPage.tsx` — LocalStorage-backed Study To-Do & Review page (`/todo`) with queued problem list, custom study tasks, and lazy-loaded Starred/Attempted/Notes review tabs.
+- `src/App.tsx` — Route-level `React.lazy` + `Suspense` code splitting for `CompanyPage`, `ProblemsPage`, `TodoPage`, and `CommandPalette` (`SyncPopover` is also lazy-loaded from `Header.tsx`).
+- `vite.config.ts` — Splits `react-vendor` (`react`, `react-dom`, `react-router-dom`) and `icons` (`lucide-react`) for better browser caching.
 - `vercel.json` / `netlify.toml` — SPA rewrite rules for deep links like `/company/amazon`.
 
 ## Commands
