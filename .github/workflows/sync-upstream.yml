@@ -1,0 +1,53 @@
+name: Sync Upstream LeetCode Data
+
+on:
+  schedule:
+    # Runs daily at 04:00 UTC
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Sync upstream CSVs to static JSON
+        run: npm run sync
+
+      - name: Check for upstream changes
+        id: changes
+        run: |
+          if [ -n "$(git status --porcelain public/data)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit updated data snapshot
+        if: steps.changes.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data
+          UPSTREAM_SHA=$(node -e "console.log(JSON.parse(require('fs').readFileSync('public/data/meta.json','utf8')).upstreamCommitSha.slice(0,7))")
+          git commit -m "chore(data): sync upstream dataset (${UPSTREAM_SHA})"
+          git push
+
+      - name: Typecheck and build verification
+        run: |
+          npm run typecheck
+          npm run build
